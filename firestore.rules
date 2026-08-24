@@ -1,0 +1,43 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function validWorkspaceId(workspaceId) {
+      return workspaceId == 'company-main' || workspaceId.matches('^[0-9a-f-]{36}$');
+    }
+
+    function validWorkspaceDocument() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['settings', 'jobs', 'costEntries', 'overheadEntries', 'migrationSources', 'updatedAt'])
+        && data.keys().hasAll(['settings', 'jobs', 'costEntries', 'overheadEntries', 'migrationSources', 'updatedAt'])
+        && data.settings is map
+        && data.settings.keys().hasAll(['id', 'businessName', 'currency', 'rateMode', 'overheadBasis', 'directRate', 'estimatedOverhead', 'estimatedActivity'])
+        && data.settings.businessName is string
+        && data.settings.businessName.size() > 0
+        && data.settings.businessName.size() <= 120
+        && data.settings.currency is string
+        && data.settings.directRate is number
+        && data.settings.directRate >= 0
+        && data.settings.estimatedOverhead is number
+        && data.settings.estimatedOverhead >= 0
+        && data.settings.estimatedActivity is number
+        && data.settings.estimatedActivity > 0
+        && data.jobs is list
+        && data.jobs.size() <= 1000
+        && data.costEntries is list
+        && data.costEntries.size() <= 10000
+        && data.overheadEntries is list
+        && data.overheadEntries.size() <= 5000
+        && data.migrationSources is list
+        && data.migrationSources.size() <= 5000
+        && data.updatedAt is string;
+    }
+
+    match /workspaces/{workspaceId} {
+      allow list: if false;
+      allow get: if validWorkspaceId(workspaceId);
+      allow create, update: if workspaceId == 'company-main' && validWorkspaceDocument();
+      allow delete: if false;
+    }
+  }
+}
